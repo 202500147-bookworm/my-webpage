@@ -1,0 +1,802 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>자취생 식단 장보기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: 상단 이름 + 탭 4개(식단표·장보기·레시피·프로젝트 지침), 식단표는 요일별 카드 5장, 장보기는 분류/구매처별 체크 리스트 */
+:root {
+  --bg: #f3f6f4;
+  --surface: #ffffff;
+  --ink: #15201b;
+  --muted: #566860;
+  --line: #d6e0da;
+  --accent: #1b6a55;
+  --accent-ink: #ffffff;
+  --accent-soft: #dff0e9;
+  --warn: #9a5200;
+  --warn-soft: #fbebd3;
+  --bad: #b3261e;
+  --bad-soft: #fbe3e0;
+  --font: 'Noto Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1613;
+    --surface: #17211d;
+    --ink: #e7efeb;
+    --muted: #9db0a7;
+    --line: #2b3a33;
+    --accent: #5cc3a1;
+    --accent-ink: #0b1a14;
+    --accent-soft: #1d3a30;
+    --warn: #f0b562;
+    --warn-soft: #3a2b12;
+    --bad: #ff8f86;
+    --bad-soft: #3d1c19;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1613;
+  --surface: #17211d;
+  --ink: #e7efeb;
+  --muted: #9db0a7;
+  --line: #2b3a33;
+  --accent: #5cc3a1;
+  --accent-ink: #0b1a14;
+  --accent-soft: #1d3a30;
+  --warn: #f0b562;
+  --warn-soft: #3a2b12;
+  --bad: #ff8f86;
+  --bad-soft: #3d1c19;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 15px/1.6 var(--font);
+  padding-block: 20px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  font-variant-numeric: tabular-nums;
+}
+.wrap { max-width: 1040px; margin: 0 auto; min-width: 0; }
+h1 { font-size: 1.5rem; line-height: 1.3; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; line-height: 1.4; text-wrap: balance; }
+h3 { font-size: 1rem; margin: 0; line-height: 1.4; }
+p { margin: 0; }
+.sub { color: var(--muted); margin-top: 4px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+nav.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 18px 0 20px; border-bottom: 1px solid var(--line); }
+nav.tabs button {
+  background: none; border: 0; border-bottom: 3px solid transparent;
+  padding: 10px 14px; margin-bottom: -1px; font-weight: 500; color: var(--muted);
+}
+nav.tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
+
+.btn {
+  background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent);
+  border-radius: 6px; padding: 8px 14px; font-weight: 700;
+}
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.small { padding: 3px 9px; font-size: 0.82rem; font-weight: 500; }
+.btn[disabled] { opacity: 0.45; cursor: default; }
+
+.warns { display: grid; gap: 8px; margin-bottom: 14px; }
+.warn { background: var(--warn-soft); color: var(--warn); border-radius: 6px; padding: 8px 12px; font-size: 0.92rem; }
+
+.budget { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 18px; }
+.budget-top { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: flex-end; justify-content: space-between; }
+.budget .big { font-size: 1.7rem; font-weight: 700; line-height: 1.2; }
+.budget .lbl { color: var(--muted); font-size: 0.85rem; }
+.meter { height: 10px; background: var(--accent-soft); border-radius: 5px; margin: 14px 0 6px; overflow: hidden; }
+.meter > i { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
+.meter.over > i { background: var(--bad); }
+.budget .note { font-size: 0.85rem; color: var(--muted); }
+.budget .note b.bad { color: var(--bad); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+
+.days { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.day { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-width: 0; }
+.day > header { padding: 10px 14px; font-weight: 700; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+.day > header span { font-weight: 400; color: var(--muted); font-size: 0.8rem; }
+.meal { padding: 10px 14px; border-bottom: 1px solid var(--line); min-width: 0; }
+.meal:last-child { border-bottom: 0; flex: 1; }
+.meal .when { font-size: 0.75rem; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 2px; display: flex; justify-content: space-between; gap: 6px; }
+.meal .name { font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.meal.dinner .name { font-weight: 700; }
+.meal .meta { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+.meal .row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.meal.out .name { color: var(--muted); font-weight: 400; }
+.tag { display: inline-block; font-size: 0.72rem; padding: 0 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.tag.hot { background: var(--bad-soft); color: var(--bad); }
+
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { background: var(--surface); border: 0; padding: 6px 12px; font-size: 0.88rem; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+
+.group { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; overflow: hidden; }
+.group > header { padding: 10px 14px; display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); background: var(--accent-soft); gap: 8px; }
+.group > header h3 { color: var(--accent); }
+.group > header span { font-size: 0.85rem; color: var(--muted); }
+.item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); align-items: center; }
+.item:last-child { border-bottom: 0; }
+.item input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
+.item .nm { font-weight: 500; overflow-wrap: anywhere; }
+.item .nm small { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; }
+.item .qty { text-align: right; }
+.item .qty b { display: block; font-weight: 700; }
+.item .qty small { color: var(--muted); font-size: 0.8rem; }
+.item.got .nm, .item.got .qty { opacity: 0.5; text-decoration: line-through; }
+.item.have .qty small { color: var(--accent); }
+.chip { display: inline-block; font-size: 0.72rem; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); margin-left: 4px; white-space: nowrap; }
+.pantry { grid-column: 2 / 4; justify-self: start; }
+
+.recipe { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; scroll-margin-top: 12px; }
+.recipe > header { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.recipe > header .meta { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+.recipe .body { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr); gap: 4px 28px; padding: 14px 16px; }
+.recipe h4 { margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); letter-spacing: 0.04em; }
+.recipe ul { list-style: none; margin: 0; padding: 0; }
+.recipe li.ing { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; border-bottom: 1px dotted var(--line); }
+.recipe li.ing span:last-child { color: var(--muted); white-space: nowrap; }
+.recipe ol { margin: 0; padding-left: 1.3em; }
+.recipe ol li { margin-bottom: 6px; padding-left: 4px; }
+.recipe .allergy { grid-column: 1 / -1; font-size: 0.82rem; color: var(--muted); margin-top: 6px; }
+
+.setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 16px; }
+label.f { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+label.f input, label.f select, textarea, .panel input[type=text] {
+  font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 7px 9px; width: 100%; min-width: 0;
+}
+fieldset { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+legend { font-size: 0.85rem; color: var(--muted); padding: 0; margin-bottom: 6px; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px; }
+.checks label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 16px; padding: 3px 11px; font-size: 0.88rem; cursor: pointer; background: var(--bg); }
+.checks label:has(input:checked) { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); font-weight: 500; }
+.checks input { accent-color: var(--bad); margin: 0; }
+.opt { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.opt input { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; }
+textarea { min-height: 360px; resize: vertical; line-height: 1.6; font-size: 0.9rem; }
+.hint { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+.empty { padding: 28px 16px; text-align: center; color: var(--muted); }
+
+@media (max-width: 720px) {
+  .setup { grid-template-columns: minmax(0, 1fr); }
+  .recipe .body { grid-template-columns: minmax(0, 1fr); }
+  h1 { font-size: 1.3rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meter > i { transition: width 0.3s ease; }
+}
+</style>
+
+<div class="wrap">
+  <h1>자취생 식단 장보기</h1>
+  <p class="sub" id="sub"></p>
+
+  <nav class="tabs" role="tablist" aria-label="화면 전환">
+    <button role="tab" data-tab="plan" aria-selected="true">식단표</button>
+    <button role="tab" data-tab="shop" aria-selected="false">장보기 목록</button>
+    <button role="tab" data-tab="recipes" aria-selected="false">레시피</button>
+    <button role="tab" data-tab="setup" aria-selected="false">프로젝트 지침</button>
+  </nav>
+
+  <section id="tab-plan" role="tabpanel"></section>
+  <section id="tab-shop" role="tabpanel" hidden></section>
+  <section id="tab-recipes" role="tabpanel" hidden></section>
+
+  <section id="tab-setup" role="tabpanel" hidden>
+    <div class="setup">
+      <div class="panel">
+        <h2>우리 집 조건</h2>
+        <p class="hint" style="margin:-6px 0 14px">값을 바꾸면 식단과 장보기 목록이 바로 다시 짜여요.</p>
+        <div class="fields">
+          <label class="f">저녁 인원<input id="f-people" type="number" min="1" max="6" step="1"></label>
+          <label class="f">아침 먹는 인원<input id="f-bpeople" type="number" min="0" max="6" step="1"></label>
+          <label class="f">도시락 인원<input id="f-lpeople" type="number" min="1" max="6" step="1"></label>
+          <label class="f">월 식비(원)<input id="f-monthly" type="number" min="50000" max="2000000" step="10000"></label>
+          <label class="f">저녁 한 끼 한도(원)<input id="f-dbudget" type="number" min="2000" max="50000" step="500"></label>
+          <label class="f">저녁 조리시간
+            <select id="f-maxtime">
+              <option value="15">15분 이내</option>
+              <option value="20">20분 이내</option>
+              <option value="30">30분 이내</option>
+              <option value="45">45분 이내</option>
+            </select>
+          </label>
+          <label class="f">주간 도시락 횟수
+            <select id="f-lunchdays">
+              <option value="1">주 1회</option>
+              <option value="2">주 2회</option>
+              <option value="3">주 3회</option>
+              <option value="4">주 4회</option>
+              <option value="5">주 5회</option>
+            </select>
+          </label>
+        </div>
+        <fieldset>
+          <legend>알레르기 · 못 먹는 식재료 (체크한 성분이 들어간 메뉴는 모두 제외)</legend>
+          <div class="checks" id="allergy-checks"></div>
+        </fieldset>
+        <label class="opt"><input type="checkbox" id="f-spicy"> 매운 음식 괜찮아요</label>
+        <label class="f">싫어하는 재료 (쉼표로 구분)
+          <input type="text" id="f-dislikes" placeholder="예: 오이, 버섯">
+        </label>
+      </div>
+
+      <div class="panel">
+        <h2>Claude 프로젝트 지침</h2>
+        <p class="hint" style="margin:-6px 0 12px">아래 글을 프로젝트의 사용자 지정 지침에 붙여 넣으면, 다음 대화부터 조건을 다시 쓰지 않아도 돼요.</p>
+        <textarea id="instr" readonly aria-label="프로젝트 지침 미리보기"></textarea>
+        <div class="toolbar" style="margin:10px 0 0">
+          <span class="hint" id="copy-msg" style="margin:0"></span>
+          <button class="btn" id="copy-btn" type="button">지침 복사</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/*CORE_START*/
+var DAYS = ['월', '화', '수', '목', '금'];
+var ALLERGENS = ['계란', '우유', '대두', '밀', '땅콩', '견과류', '복숭아', '갑각류', '생선', '조개류', '메밀', '참깨', '돼지고기', '쇠고기', '닭고기'];
+var CATS = ['고기·단백질', '채소·과일', '곡류·가공', '양념류'];
+var STORES = ['한살림', '우체국쇼핑', '근처 마트'];
+
+// 재료 사전: n 이름, c 분류, u 단위, p 단위당 예상 가격(원), s 구매처, a 알레르기 성분, note 실제 구매 단위
+var ING = {
+  pork:   { n: '돼지고기 앞다리살', c: 0, u: 'g', p: 15, s: 2, a: ['돼지고기'], note: '300g 내외 냉장 팩' },
+  chickb: { n: '닭가슴살', c: 0, u: 'g', p: 11, s: 2, a: ['닭고기'], note: '400g 내외 냉장 팩' },
+  chickt: { n: '닭다리살(정육)', c: 0, u: 'g', p: 12, s: 2, a: ['닭고기'], note: '300g 내외 냉장 팩' },
+  beef:   { n: '소고기 국거리', c: 0, u: 'g', p: 33, s: 0, a: ['쇠고기'], note: '150g 내외 소포장' },
+  egg:    { n: '계란', c: 0, u: '개', p: 330, s: 0, a: ['계란'], note: '10구 1판' },
+  tofu:   { n: '두부', c: 0, u: '모', p: 1500, s: 0, a: ['대두'], note: '1모 단위' },
+  sundubu:{ n: '순두부', c: 0, u: '봉', p: 1500, s: 0, a: ['대두'], note: '1봉 단위' },
+  tuna:   { n: '참치캔', c: 0, u: '개', p: 2000, s: 1, a: ['생선'], note: '150g 캔, 묶음 구매가 저렴' },
+  eomuk:  { n: '사각어묵', c: 0, u: 'g', p: 10, s: 2, a: ['생선', '밀', '대두'], note: '1봉 약 250g' },
+  spam:   { n: '스팸(캔햄)', c: 0, u: '개', p: 3500, s: 1, a: ['돼지고기'], note: '200g 캔' },
+  shrimp: { n: '냉동 칵테일새우', c: 0, u: 'g', p: 25, s: 2, a: ['갑각류'], note: '200g 내외 냉동 팩' },
+  cheese: { n: '슬라이스치즈', c: 0, u: '장', p: 300, s: 2, a: ['우유'], note: '10장입 1봉' },
+  yogurt: { n: '플레인 요거트', c: 0, u: '개', p: 1500, s: 0, a: ['우유'], note: '소용량 낱개 또는 묶음' },
+
+  onion:  { n: '양파', c: 1, u: '개', p: 600, s: 0, a: [], note: '3~5개 망' },
+  scallion:{ n: '대파', c: 1, u: '대', p: 500, s: 2, a: [], note: '1단 구매 후 썰어 냉동' },
+  garlic: { n: '다진 마늘', c: 1, u: '쪽', p: 50, s: 0, a: [], note: '깐마늘 소포장' },
+  zucchini:{ n: '애호박', c: 1, u: '개', p: 1500, s: 0, a: [], note: '1개 단위' },
+  carrot: { n: '당근', c: 1, u: '개', p: 800, s: 0, a: [], note: '2~3개 봉지' },
+  cabbage:{ n: '양배추', c: 1, u: 'g', p: 3, s: 2, a: [], note: '1/4통' },
+  cucumber:{ n: '오이', c: 1, u: '개', p: 800, s: 2, a: [], note: '2개 단위' },
+  tomato: { n: '방울토마토', c: 1, u: 'g', p: 8, s: 2, a: [], note: '400g 내외 1팩' },
+  banana: { n: '바나나', c: 1, u: '개', p: 600, s: 2, a: [], note: '1송이' },
+  kimchi: { n: '배추김치', c: 1, u: 'g', p: 6, s: 0, a: [], note: '1kg 내외 (냉장고 재고 먼저 확인)' },
+  sprout: { n: '콩나물', c: 1, u: 'g', p: 5, s: 0, a: [], note: '300g 1봉' },
+  potato: { n: '감자', c: 1, u: '개', p: 700, s: 0, a: [], note: '3~5개 봉지' },
+
+  rice:   { n: '밥(쌀 약 70g)', c: 2, u: '공기', p: 250, s: 1, a: [], note: '쌀 10kg 포대로 구매' },
+  bread:  { n: '식빵', c: 2, u: '장', p: 250, s: 0, a: ['밀', '우유'], note: '1봉(10장 내외)' },
+  somen:  { n: '소면', c: 2, u: 'g', p: 6, s: 2, a: ['밀'], note: '500g 1봉' },
+  wakame: { n: '건미역', c: 2, u: 'g', p: 70, s: 0, a: [], note: '30g 1봉' },
+  nori:   { n: '조미김', c: 2, u: '봉', p: 500, s: 1, a: ['참깨'], note: '도시락김 묶음' },
+  curry:  { n: '카레가루', c: 2, u: '큰술', p: 150, s: 2, a: ['밀', '대두'], note: '100g 1팩' },
+
+  soy:    { n: '진간장', c: 3, u: '큰술', p: 40, s: 2, a: ['대두', '밀'], note: '병 단위 (집에 있으면 생략)' },
+  gsoy:   { n: '국간장', c: 3, u: '큰술', p: 40, s: 0, a: ['대두', '밀'], note: '병 단위 (집에 있으면 생략)' },
+  sesame: { n: '참기름', c: 3, u: '큰술', p: 120, s: 0, a: ['참깨'], note: '소용량 병' },
+  gochu:  { n: '고춧가루', c: 3, u: '큰술', p: 100, s: 0, a: [], note: '소포장' },
+  sugar:  { n: '설탕', c: 3, u: '큰술', p: 20, s: 2, a: [], note: '1kg' },
+  oil:    { n: '식용유', c: 3, u: '큰술', p: 30, s: 2, a: [], note: '소용량 병' },
+  mayo:   { n: '마요네즈', c: 3, u: '큰술', p: 70, s: 2, a: ['계란', '대두'], note: '소용량' },
+  vinegar:{ n: '식초', c: 3, u: '큰술', p: 30, s: 2, a: [], note: '소용량' },
+  gochujang:{ n: '고추장', c: 3, u: '큰술', p: 100, s: 0, a: ['대두', '밀'], note: '500g 소용량' },
+  doenjang:{ n: '된장', c: 3, u: '큰술', p: 80, s: 0, a: ['대두'], note: '500g 소용량' },
+  oyster: { n: '굴소스', c: 3, u: '큰술', p: 120, s: 2, a: ['대두', '밀', '조개류'], note: '소용량 병' }
+};
+
+// kind: dinner(2인분 기준) / breakfast(1인분 기준) / lunch(2인분 기준)
+var RECIPES = [
+  { id: 'd-kimchi', kind: 'dinner', name: '돼지고기 김치찌개 + 계란말이', time: 30, spicy: true, main: 'pork',
+    ing: [['pork', 200], ['kimchi', 250], ['tofu', 0.5], ['scallion', 0.5], ['garlic', 3], ['gochu', 1], ['sugar', 0.5], ['egg', 3], ['carrot', 0.2], ['oil', 1], ['rice', 2]],
+    steps: ['냄비에 식용유를 두르고 돼지고기와 김치를 3분 볶아요.', '물 3컵, 고춧가루, 설탕, 다진 마늘을 넣고 15분 끓여요.', '두부를 썰어 넣고 대파를 올려 5분 더 끓여요.', '계란을 풀어 다진 당근과 섞고, 약불에서 돌돌 말아 계란말이를 만들어요.', '밥과 함께 담아요.'] },
+  { id: 'd-tofu', kind: 'dinner', name: '두부 채소볶음 덮밥', time: 20, spicy: false, main: 'tofu',
+    ing: [['tofu', 1], ['onion', 0.5], ['zucchini', 0.5], ['carrot', 0.3], ['soy', 2], ['sugar', 0.5], ['garlic', 2], ['sesame', 1], ['oil', 1], ['rice', 2]],
+    steps: ['두부는 키친타월로 물기를 빼고 깍둑썰기해 기름 두른 팬에 노릇하게 부쳐요.', '양파, 애호박, 당근을 한입 크기로 썰어 같은 팬에 볶아요.', '두부를 다시 넣고 간장, 설탕, 다진 마늘, 물 3큰술을 넣어 2분 졸여요.', '밥 위에 올리고 참기름을 둘러요.'] },
+  { id: 'd-chickensoy', kind: 'dinner', name: '닭가슴살 간장볶음 + 오이무침', time: 25, spicy: false, main: 'chicken',
+    ing: [['chickb', 250], ['soy', 2], ['sugar', 1.5], ['garlic', 3], ['oil', 1], ['cucumber', 1], ['gochu', 0.5], ['vinegar', 1], ['sesame', 0.5], ['rice', 2]],
+    steps: ['닭가슴살을 한입 크기로 썰어 소금, 후추로 밑간해요.', '팬에 기름을 두르고 중불에서 앞뒤로 구워요.', '간장 2큰술, 설탕 1큰술, 다진 마늘, 물 2큰술을 넣고 졸여요.', '오이는 소금에 5분 절여 물기를 짜고 고춧가루, 식초, 설탕 반 큰술, 참기름으로 무쳐요.'] },
+  { id: 'd-eomuknoodle', kind: 'dinner', name: '어묵 야채국수', time: 20, spicy: false, main: 'fish',
+    ing: [['somen', 150], ['eomuk', 150], ['onion', 0.5], ['zucchini', 0.5], ['gsoy', 1.5], ['garlic', 2], ['scallion', 0.5]],
+    steps: ['물 4컵에 국간장, 다진 마늘, 대파를 넣고 끓여요.', '어묵, 채 썬 양파와 애호박을 넣고 5분 끓여요.', '소면은 따로 삶아 찬물에 헹궈요.', '그릇에 소면을 담고 국물을 부어요.'] },
+  { id: 'd-miyeok', kind: 'dinner', name: '소고기 미역국 + 계란 프라이', time: 30, spicy: false, main: 'beef',
+    ing: [['wakame', 20], ['beef', 120], ['sesame', 1], ['gsoy', 2], ['garlic', 2], ['egg', 2], ['nori', 1], ['rice', 2], ['oil', 0.5]],
+    steps: ['미역은 찬물에 10분 불려 헹구고 먹기 좋게 잘라요.', '냄비에 참기름을 두르고 소고기와 미역을 3분 볶아요.', '물 5컵, 국간장, 다진 마늘을 넣고 20분 이상 끓여요.', '계란 프라이를 부쳐 밥, 조미김과 함께 내요.'] },
+  { id: 'd-eggrice', kind: 'dinner', name: '계란 듬뿍 볶음밥', time: 15, spicy: false, main: 'egg',
+    ing: [['rice', 2], ['egg', 3], ['scallion', 0.5], ['onion', 0.5], ['carrot', 0.3], ['soy', 1], ['oil', 1], ['sesame', 0.5]],
+    steps: ['양파, 당근, 대파를 잘게 다져요.', '기름 두른 팬에 계란을 스크램블해 덜어 둬요.', '다진 채소를 볶다가 밥을 넣고 간장으로 간해요.', '계란을 다시 넣어 섞고 참기름을 둘러요.'] },
+  { id: 'd-spamkimchi', kind: 'dinner', name: '스팸 김치볶음밥', time: 15, spicy: true, main: 'pork',
+    ing: [['spam', 0.5], ['kimchi', 200], ['rice', 2], ['egg', 2], ['scallion', 0.5], ['oil', 1], ['sesame', 0.5], ['gochu', 0.5]],
+    steps: ['스팸은 깍둑썰기, 김치는 잘게 썰어요.', '팬에 기름을 두르고 스팸과 김치를 볶아요.', '밥과 고춧가루를 넣고 볶다가 참기름을 둘러요.', '계란 프라이를 얹고 송송 썬 대파를 올려요.'] },
+  { id: 'd-jeyuk', kind: 'dinner', name: '제육 양배추볶음', time: 25, spicy: true, main: 'pork',
+    ing: [['pork', 250], ['cabbage', 200], ['onion', 1], ['gochujang', 1.5], ['gochu', 1], ['soy', 1], ['sugar', 1], ['garlic', 3], ['oil', 1], ['rice', 2]],
+    steps: ['고추장, 고춧가루, 간장, 설탕, 다진 마늘을 섞어 양념장을 만들어요.', '돼지고기에 양념장 2/3를 버무려 10분 재워요.', '팬에 고기를 먼저 볶고, 익으면 양파와 양배추를 넣어 센 불에서 볶아요.', '남은 양념장으로 간을 맞추고 밥과 함께 내요.'] },
+  { id: 'd-sundubu', kind: 'dinner', name: '순두부찌개', time: 20, spicy: true, main: 'tofu',
+    ing: [['sundubu', 1], ['zucchini', 0.5], ['onion', 0.5], ['scallion', 0.5], ['gochu', 1.5], ['garlic', 2], ['oil', 1], ['soy', 1], ['egg', 1], ['rice', 2]],
+    steps: ['냄비에 기름과 고춧가루를 넣고 약불에서 30초 볶아 고추기름을 내요.', '다진 마늘, 썬 양파와 애호박을 넣고 볶아요.', '물 1.5컵과 간장을 넣고 끓으면 순두부를 큼직하게 떠 넣어요.', '5분 끓이고 대파를 올린 뒤 계란을 깨 넣어요.'] },
+  { id: 'd-curry', kind: 'dinner', name: '닭다리살 감자 카레', time: 35, spicy: false, main: 'chicken',
+    ing: [['chickt', 250], ['potato', 1], ['carrot', 0.5], ['onion', 1], ['curry', 4], ['oil', 1], ['rice', 2]],
+    steps: ['닭다리살, 감자, 당근, 양파를 한입 크기로 썰어요.', '냄비에 기름을 두르고 닭고기와 양파를 볶아요.', '감자, 당근, 물 2컵을 넣고 15분 끓여요.', '불을 줄이고 카레가루를 풀어 5분 더 저어 끓여요.', '밥 위에 부어 내요.'] },
+  { id: 'd-kongnamul', kind: 'dinner', name: '콩나물 계란국밥', time: 20, spicy: false, main: 'egg',
+    ing: [['sprout', 200], ['egg', 2], ['scallion', 0.5], ['garlic', 2], ['gsoy', 1.5], ['gochu', 0.5], ['rice', 2]],
+    steps: ['냄비에 물 3컵과 콩나물을 넣고 뚜껑을 덮어 7분 끓여요.', '국간장, 다진 마늘을 넣어 간해요.', '밥을 넣고 한 번 끓인 뒤 풀어 둔 계란을 둘러요.', '대파와 고춧가루를 올려요.'] },
+  { id: 'd-shrimprice', kind: 'dinner', name: '새우 볶음밥', time: 20, spicy: false, main: 'shrimp',
+    ing: [['shrimp', 150], ['rice', 2], ['egg', 2], ['scallion', 0.5], ['onion', 0.5], ['oyster', 1], ['oil', 1]],
+    steps: ['냉동 새우는 찬물에 담가 해동하고 물기를 닦아요.', '기름 두른 팬에 계란을 스크램블해 덜어 둬요.', '다진 양파, 대파, 새우를 볶다가 밥을 넣어요.', '굴소스로 간하고 계란을 넣어 섞어요.'] },
+  { id: 'd-chickenmayo', kind: 'dinner', name: '치킨마요 덮밥', time: 20, spicy: false, main: 'chicken',
+    ing: [['chickb', 200], ['mayo', 2], ['soy', 1], ['sugar', 0.5], ['cabbage', 100], ['rice', 2], ['oil', 1]],
+    steps: ['닭가슴살을 얇게 썰어 소금, 후추로 밑간하고 기름 두른 팬에 굽거나 볶아요.', '간장과 설탕을 넣고 살짝 졸여요.', '양배추는 채 썰어 밥 위에 깔아요.', '닭고기를 올리고 마요네즈를 뿌려요.'] },
+  { id: 'd-doenjang', kind: 'dinner', name: '된장찌개 + 계란 프라이', time: 25, spicy: false, main: 'veg',
+    ing: [['doenjang', 2], ['tofu', 0.5], ['zucchini', 0.5], ['onion', 0.5], ['scallion', 0.5], ['garlic', 2], ['gochu', 0.3], ['egg', 2], ['rice', 2], ['oil', 0.5]],
+    steps: ['냄비에 물 2컵을 끓이고 된장을 체에 풀어요.', '양파, 애호박을 넣고 10분 끓여요.', '두부, 다진 마늘, 고춧가루를 넣고 5분 더 끓인 뒤 대파를 올려요.', '계란 프라이를 부쳐 밥과 함께 내요.'] },
+
+  { id: 'b-eggtoast', kind: 'breakfast', name: '계란 토스트', time: 5, spicy: false, main: 'egg',
+    ing: [['bread', 2], ['egg', 1], ['cabbage', 40], ['mayo', 1], ['oil', 0.5]],
+    steps: ['식빵을 팬이나 토스터에 구워요.', '계란과 채 썬 양배추를 섞어 팬에 얇게 부쳐요.', '식빵 사이에 끼우고 마요네즈를 발라요.'] },
+  { id: 'b-yogurt', kind: 'breakfast', name: '요거트 + 바나나', time: 3, spicy: false, main: 'veg',
+    ing: [['yogurt', 1], ['banana', 1]],
+    steps: ['바나나를 한입 크기로 썰어요.', '요거트에 넣고 섞어요.'] },
+  { id: 'b-eggnori', kind: 'breakfast', name: '김계란밥', time: 5, spicy: false, main: 'egg',
+    ing: [['rice', 1], ['egg', 1], ['nori', 0.5], ['sesame', 0.5], ['soy', 0.5], ['oil', 0.3]],
+    steps: ['계란 프라이를 부쳐요.', '따뜻한 밥에 계란, 부순 조미김, 간장, 참기름을 올려 비벼요.'] },
+  { id: 'b-cheesetoast', kind: 'breakfast', name: '치즈 토스트', time: 5, spicy: false, main: 'veg',
+    ing: [['bread', 2], ['cheese', 2], ['oil', 0.5]],
+    steps: ['식빵 한 장에 치즈 2장을 올리고 나머지 식빵을 덮어요.', '기름을 아주 얇게 두른 팬에서 앞뒤로 구워요.'] },
+
+  { id: 'l-tunamayo', kind: 'lunch', name: '참치마요 주먹밥 도시락', time: 15, spicy: false, main: 'fish',
+    ing: [['rice', 2], ['tuna', 1], ['mayo', 2], ['soy', 0.5], ['nori', 1], ['tomato', 80]],
+    steps: ['참치는 기름을 빼고 마요네즈, 간장과 섞어요.', '밥에 참치마요와 부순 조미김을 섞어 한입 크기로 뭉쳐요.', '방울토마토를 곁들여 담아요.'] },
+  { id: 'l-spamegg', kind: 'lunch', name: '스팸 계란 도시락', time: 15, spicy: false, main: 'pork',
+    ing: [['rice', 2], ['spam', 0.5], ['egg', 2], ['nori', 1], ['tomato', 80], ['oil', 1]],
+    steps: ['스팸은 도톰하게 썰어 기름 두른 팬에 노릇하게 구워요.', '계란 프라이를 부쳐요.', '밥 위에 스팸, 계란, 조미김을 올리고 방울토마토를 곁들여요.'] },
+  { id: 'l-chickenrice', kind: 'lunch', name: '닭가슴살 볶음밥 도시락', time: 20, spicy: false, main: 'chicken',
+    ing: [['rice', 2], ['chickb', 150], ['onion', 0.5], ['carrot', 0.3], ['soy', 1], ['oil', 1], ['sesame', 0.5]],
+    steps: ['닭가슴살, 양파, 당근을 잘게 다져요.', '기름 두른 팬에 닭고기를 먼저 볶고 채소를 넣어요.', '밥과 간장을 넣어 볶고 참기름을 둘러요.', '식힌 뒤 도시락통에 담아요.'] },
+  { id: 'l-eggroll', kind: 'lunch', name: '계란말이 도시락', time: 20, spicy: false, main: 'egg',
+    ing: [['rice', 2], ['egg', 4], ['carrot', 0.3], ['scallion', 0.3], ['nori', 1], ['oil', 1], ['tomato', 80]],
+    steps: ['계란을 풀고 다진 당근, 대파, 소금 약간을 섞어요.', '약불에서 얇게 부쳐 돌돌 말아요.', '식으면 썰어 밥, 조미김, 방울토마토와 함께 담아요.'] }
+];
+var RMAP = {};
+RECIPES.forEach(function (r) { RMAP[r.id] = r; });
+
+var DEFAULTS = {
+  people: 2, bpeople: 1, lpeople: 2, monthly: 300000, dbudget: 8000,
+  maxtime: 30, lunchdays: 1, spicy: true, allergies: [], dislikes: ''
+};
+
+function clamp(v, lo, hi, d) { v = Number(v); if (!isFinite(v)) return d; return Math.min(hi, Math.max(lo, v)); }
+function normalize(s) {
+  s = s || {};
+  return {
+    people: clamp(s.people, 1, 6, DEFAULTS.people),
+    bpeople: clamp(s.bpeople, 0, 6, DEFAULTS.bpeople),
+    lpeople: clamp(s.lpeople, 1, 6, DEFAULTS.lpeople),
+    monthly: clamp(s.monthly, 50000, 2000000, DEFAULTS.monthly),
+    dbudget: clamp(s.dbudget, 2000, 50000, DEFAULTS.dbudget),
+    maxtime: clamp(s.maxtime, 10, 120, DEFAULTS.maxtime),
+    lunchdays: Math.round(clamp(s.lunchdays, 1, 5, DEFAULTS.lunchdays)),
+    spicy: s.spicy !== false,
+    allergies: Array.isArray(s.allergies) ? s.allergies.filter(function (a) { return ALLERGENS.indexOf(a) >= 0; }) : [],
+    dislikes: String(s.dislikes || '').slice(0, 200)
+  };
+}
+
+function mult(r, s) {
+  if (r.kind === 'dinner') return s.people / 2;
+  if (r.kind === 'breakfast') return s.bpeople;
+  return s.lpeople / 2;
+}
+function recipeCost(r, s) {
+  var m = mult(r, s), t = 0;
+  r.ing.forEach(function (x) { t += ING[x[0]].p * x[1] * m; });
+  return Math.round(t);
+}
+function recipeAllergens(r) {
+  var set = {};
+  r.ing.forEach(function (x) { ING[x[0]].a.forEach(function (a) { set[a] = 1; }); });
+  return ALLERGENS.filter(function (a) { return set[a]; });
+}
+function dislikeTokens(s) {
+  return s.dislikes.split(/[,，、\n]+/).map(function (t) { return t.trim(); }).filter(Boolean);
+}
+function recipeOk(r, s) {
+  if (r.kind === 'dinner' && r.time > s.maxtime) return false;
+  if (!s.spicy && r.spicy) return false;
+  var al = recipeAllergens(r);
+  for (var i = 0; i < al.length; i++) if (s.allergies.indexOf(al[i]) >= 0) return false;
+  var toks = dislikeTokens(s);
+  for (var j = 0; j < toks.length; j++) {
+    if (r.name.indexOf(toks[j]) >= 0) return false;
+    for (var k = 0; k < r.ing.length; k++) if (ING[r.ing[k][0]].n.indexOf(toks[j]) >= 0) return false;
+  }
+  return true;
+}
+
+function rng(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle(arr, R) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(R() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function lunchPositions(n) {
+  return { 1: [2], 2: [1, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4] }[n] || [2];
+}
+function weekdayLimit(s) { return Math.round(s.monthly * 5 / 30); }
+
+function generate(s, seed) {
+  var R = rng(seed), warn = [];
+  var all = RECIPES.filter(function (r) { return r.kind === 'dinner' && recipeOk(r, s); });
+  var pool = all.filter(function (r) { return recipeCost(r, s) <= s.dbudget; });
+  if (pool.length < 5 && all.length > pool.length) {
+    pool = all;
+    warn.push('저녁 한 끼 한도 안에서 고를 메뉴가 부족해 일부 메뉴가 한도를 넘어요. 한도를 올리거나 조건을 줄여 보세요.');
+  }
+  var dinner = [];
+  if (pool.length === 0) {
+    warn.push('조건에 맞는 저녁 메뉴가 없어요. 알레르기·싫어하는 재료·조리시간을 조정해 주세요.');
+  } else {
+    if (pool.length < 5) warn.push('조건에 맞는 저녁 메뉴가 ' + pool.length + '개뿐이라 같은 메뉴가 반복돼요.');
+    var best = null, bestScore = Infinity;
+    for (var t = 0; t < 250; t++) {
+      var order = shuffle(pool, R), pick = [];
+      for (var d = 0; d < 5; d++) pick.push(order[d % order.length]);
+      var score = 0, cnt = {}, total = 0;
+      for (var i = 0; i < 5; i++) {
+        total += recipeCost(pick[i], s);
+        cnt[pick[i].main] = (cnt[pick[i].main] || 0) + 1;
+        if (i > 0 && pick[i].main === pick[i - 1].main) score += 100000;
+      }
+      Object.keys(cnt).forEach(function (k) { if (cnt[k] > 2) score += 100000 * (cnt[k] - 2); });
+      score += Math.max(0, total - s.dbudget * 5) + R();
+      if (score < bestScore) { bestScore = score; best = pick; }
+    }
+    dinner = best.map(function (r) { return r.id; });
+  }
+
+  var lpool = shuffle(RECIPES.filter(function (r) { return r.kind === 'lunch' && recipeOk(r, s); }), R);
+  var lunch = [null, null, null, null, null];
+  if (lpool.length === 0) {
+    warn.push('조건에 맞는 도시락 메뉴가 없어요. 도시락은 직접 정해 주세요.');
+  } else {
+    lunchPositions(s.lunchdays).forEach(function (pos, i) { lunch[pos] = lpool[i % lpool.length].id; });
+  }
+
+  var bpool = shuffle(RECIPES.filter(function (r) { return r.kind === 'breakfast' && recipeOk(r, s); }), R);
+  var breakfast = [];
+  if (s.bpeople > 0 && bpool.length) {
+    for (var b = 0; b < 5; b++) breakfast.push(bpool[b % bpool.length].id);
+  }
+  return { dinner: dinner, lunch: lunch, breakfast: breakfast, warn: warn };
+}
+
+function planMeals(plan) {
+  var out = [];
+  for (var i = 0; i < 5; i++) {
+    if (plan.breakfast[i]) out.push(RMAP[plan.breakfast[i]]);
+    if (plan.lunch[i]) out.push(RMAP[plan.lunch[i]]);
+    if (plan.dinner[i]) out.push(RMAP[plan.dinner[i]]);
+  }
+  return out;
+}
+
+function shopping(plan, s) {
+  var agg = {};
+  planMeals(plan).forEach(function (r) {
+    var m = mult(r, s);
+    r.ing.forEach(function (x) { agg[x[0]] = (agg[x[0]] || 0) + x[1] * m; });
+  });
+  var items = Object.keys(agg).map(function (k) {
+    var g = ING[k];
+    return { key: k, name: g.n, cat: g.c, unit: g.u, store: g.s, note: g.note, qty: agg[k], cost: Math.round(agg[k] * g.p) };
+  });
+  items.sort(function (a, b) { return a.cat - b.cat || a.name.localeCompare(b.name, 'ko'); });
+  return items;
+}
+
+function fmtQty(q, u) {
+  if (u === 'g') return Math.max(10, Math.round(q / 10) * 10) + 'g';
+  var r = Math.round(q * 2) / 2;
+  if (r < 0.5) r = 0.5;
+  var w = Math.floor(r);
+  return (w ? String(w) : '') + (r - w > 0 ? '½' : '') + u;
+}
+function won(n) { return Math.round(n).toLocaleString('ko-KR') + '원'; }
+
+function buildInstructions(s) {
+  var al = s.allergies.length ? s.allergies.join(', ') : '없음';
+  var dl = dislikeTokens(s);
+  var lines = [];
+  lines.push('# 우리 가족 구성');
+  lines.push('- ' + s.people + '인 가구, 대학생');
+  lines.push('- 저녁 ' + s.people + '인, 아침 ' + (s.bpeople ? s.bpeople + '인만 간단하게' : '먹지 않음') + ', 도시락 ' + s.lpeople + '인');
+  lines.push('');
+  lines.push('# 꼭 지켜야 할 사항');
+  lines.push('- 알레르기·못 먹는 성분: ' + al + ' (메뉴뿐 아니라 양념·가공식품 성분까지 확인해 제외)');
+  lines.push('- 식비는 월 ' + s.monthly.toLocaleString('ko-KR') + '원 이내 (평일 5일 장보기 약 ' + weekdayLimit(s).toLocaleString('ko-KR') + '원)');
+  lines.push('- 저녁 한 끼(' + s.people + '인) ' + s.dbudget.toLocaleString('ko-KR') + '원 이내');
+  lines.push('- 조건을 어기는 메뉴는 넣지 말고, 대체 메뉴를 제안');
+  lines.push('');
+  lines.push('# 음식 취향');
+  lines.push('- 매운 음식: ' + (s.spicy ? '괜찮음' : '피함'));
+  lines.push('- 싫어하는 재료: ' + (dl.length ? dl.join(', ') : '없음'));
+  lines.push('- 같은 주재료(고기·계란 등)가 연달아 나오지 않게 구성');
+  lines.push('');
+  lines.push('# 현실적인 조건');
+  lines.push('- 저녁은 주로 집에서 먹고, 조리 ' + s.maxtime + '분 이내');
+  lines.push('- 도시락은 일주일에 ' + s.lunchdays + '회 이상');
+  lines.push('- 장보는 곳: 한살림, 우체국쇼핑, 근처 마트 (품목마다 어디서 살지 표시)');
+  lines.push('- 양념류는 집에 있는 것을 먼저 확인하도록 안내');
+  lines.push('');
+  lines.push('# 답변 방식');
+  lines.push('- 평일 5일 식단표 → 분류별(고기·채소·곡류·양념류) 장보기 목록과 예상 금액 → 메뉴별 레시피 순서로 출력');
+  lines.push('- 합계가 예산을 넘으면 먼저 알리고 줄이는 방법을 제안');
+  return lines.join('\n');
+}
+/*CORE_END*/
+
+/* ---------- UI ---------- */
+var KEY = 'jachwi-meal-v1';
+var st = { s: normalize(DEFAULTS), seed: 20261130, plan: null, have: {}, got: {}, group: 'cat' };
+
+function $(sel) { return document.querySelector(sel); }
+function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ s: st.s, seed: st.seed, plan: st.plan, have: st.have, got: st.got, group: st.group })); } catch (e) {}
+}
+function load() {
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (!raw) return;
+    var d = JSON.parse(raw);
+    st.s = normalize(d.s);
+    st.seed = typeof d.seed === 'number' ? d.seed : st.seed;
+    st.have = d.have || {};
+    st.got = d.got || {};
+    st.group = d.group === 'store' ? 'store' : 'cat';
+    var p = d.plan;
+    if (p && Array.isArray(p.dinner) && p.dinner.every(function (id) { return RMAP[id]; })) st.plan = p;
+  } catch (e) {}
+}
+function regen() {
+  st.plan = generate(st.s, st.seed);
+  save();
+}
+
+function updateHeader() {
+  var s = st.s;
+  $('#sub').textContent = s.people + '인 가구 · 평일 5일 · 월 식비 ' + s.monthly.toLocaleString('ko-KR') + '원 · 알레르기 ' + (s.allergies.length ? s.allergies.join(', ') : '없음');
+}
+
+function renderPlan() {
+  var s = st.s, p = st.plan, items = shopping(p, s);
+  var total = 0;
+  items.forEach(function (it) { if (!st.have[it.key]) total += it.cost; });
+  var limit = weekdayLimit(s), pct = Math.min(100, Math.round(total / limit * 100)), over = total > limit;
+  var h = '';
+  if (p.warn.length) h += '<div class="warns">' + p.warn.map(function (w) { return '<div class="warn">' + esc(w) + '</div>'; }).join('') + '</div>';
+
+  h += '<div class="budget"><div class="budget-top">' +
+    '<div><div class="lbl">평일 5일 장보기 예상 (사용량 기준)</div><div class="big">' + won(total) + '</div></div>' +
+    '<div><div class="lbl">한도 (월 식비 ÷ 30 × 5)</div><div class="big">' + won(limit) + '</div></div>' +
+    '<div><div class="lbl">' + (over ? '초과' : '남는 금액') + '</div><div class="big" style="color:' + (over ? 'var(--bad)' : 'var(--accent)') + '">' + won(Math.abs(limit - total)) + '</div></div>' +
+    '</div><div class="meter' + (over ? ' over' : '') + '"><i style="width:' + pct + '%"></i></div>' +
+    '<div class="note">' + (over ? '<b class="bad">한도를 넘었어요.</b> 저녁 메뉴를 바꾸거나 \'프로젝트 지침\'에서 한도를 조정해 보세요.' : '양념은 한 번 사면 여러 주 쓰므로, 집에 있는 품목은 장보기 목록에서 \'집에 있어요\'로 빼면 금액이 줄어요.') + '</div></div>';
+
+  h += '<div class="toolbar"><h2 style="margin:0">이번 주 식단</h2><button class="btn" data-act="reroll" type="button">식단 새로 짜기</button></div>';
+
+  h += '<div class="days">';
+  for (var i = 0; i < 5; i++) {
+    var d = RMAP[p.dinner[i]], l = p.lunch[i] ? RMAP[p.lunch[i]] : null, b = p.breakfast[i] ? RMAP[p.breakfast[i]] : null;
+    h += '<article class="day"><header>' + DAYS[i] + '요일<span>' + (l ? '도시락 있는 날' : '') + '</span></header>';
+    h += '<div class="meal"><div class="when"><span>아침 · ' + s.bpeople + '인</span></div>' +
+      (b ? '<div class="name">' + esc(b.name) + '</div><div class="meta">' + b.time + '분 · ' + won(recipeCost(b, s)) + '</div>' : '<div class="name" style="color:var(--muted);font-weight:400">먹지 않음</div>') + '</div>';
+    if (l) {
+      h += '<div class="meal"><div class="when"><span>점심</span><span class="tag">도시락</span></div><div class="name">' + esc(l.name) + '</div><div class="meta">' + l.time + '분 · ' + won(recipeCost(l, s)) + '</div>' +
+        '<div class="row"><button class="btn ghost small" data-act="goto" data-r="' + l.id + '" type="button">레시피</button></div></div>';
+    } else {
+      h += '<div class="meal out"><div class="when"><span>점심</span></div><div class="name">학교·외부 (장보기 제외)</div></div>';
+    }
+    if (d) {
+      h += '<div class="meal dinner"><div class="when"><span>저녁 · ' + s.people + '인</span>' + (d.spicy ? '<span class="tag hot">매움</span>' : '') + '</div>' +
+        '<div class="name">' + esc(d.name) + '</div><div class="meta">' + d.time + '분 · ' + won(recipeCost(d, s)) + '</div>' +
+        '<div class="row"><button class="btn ghost small" data-act="goto" data-r="' + d.id + '" type="button">레시피</button>' +
+        '<button class="btn ghost small" data-act="swap" data-i="' + i + '" type="button">다른 메뉴</button></div></div>';
+    } else {
+      h += '<div class="meal"><div class="name" style="color:var(--muted);font-weight:400">조건에 맞는 메뉴 없음</div></div>';
+    }
+    h += '</article>';
+  }
+  h += '</div>';
+  $('#tab-plan').innerHTML = h;
+}
+
+function renderShop() {
+  var s = st.s, items = shopping(st.plan, s);
+  if (!items.length) { $('#tab-shop').innerHTML = '<div class="empty">식단이 비어 있어요. 프로젝트 지침 조건을 확인해 주세요.</div>'; return; }
+  var groups = [], names;
+  if (st.group === 'store') {
+    names = STORES;
+    groups = names.map(function (n, i) { return { name: n, list: items.filter(function (it) { return it.store === i; }) }; });
+  } else {
+    names = CATS;
+    groups = names.map(function (n, i) { return { name: n, list: items.filter(function (it) { return it.cat === i; }) }; });
+  }
+  var total = 0, pending = 0;
+  items.forEach(function (it) { if (!st.have[it.key]) { total += it.cost; if (!st.got[it.key]) pending++; } });
+  var h = '<div class="toolbar"><div><h2 style="margin:0 0 2px">장보기 목록</h2><span class="hint" style="margin:0">구매할 품목 ' + pending + '개 · 예상 ' + won(total) + '</span></div>' +
+    '<div class="seg" role="group" aria-label="목록 묶음 방식"><button data-act="group" data-v="cat" aria-pressed="' + (st.group === 'cat') + '" type="button">분류별</button>' +
+    '<button data-act="group" data-v="store" aria-pressed="' + (st.group === 'store') + '" type="button">구매처별</button></div></div>';
+  groups.forEach(function (g) {
+    if (!g.list.length) return;
+    var sub = 0;
+    g.list.forEach(function (it) { if (!st.have[it.key]) sub += it.cost; });
+    h += '<div class="group"><header><h3>' + esc(g.name) + '</h3><span>' + won(sub) + '</span></header>';
+    g.list.forEach(function (it) {
+      var have = !!st.have[it.key], got = !!st.got[it.key];
+      h += '<div class="item' + (got ? ' got' : '') + (have ? ' have' : '') + '">' +
+        '<input type="checkbox" data-k="' + it.key + '" id="got-' + it.key + '"' + (got ? ' checked' : '') + ' aria-label="' + esc(it.name) + ' 구매 완료">' +
+        '<label class="nm" for="got-' + it.key + '">' + esc(it.name) +
+        '<small>' + (st.group === 'store' ? esc(CATS[it.cat]) : esc(STORES[it.store])) + ' · ' + esc(it.note) + '</small></label>' +
+        '<div class="qty"><b>' + fmtQty(it.qty, it.unit) + '</b><small>' + (have ? '집에 있음' : won(it.cost)) + '</small></div>' +
+        '<button class="btn ghost small pantry" data-act="have" data-k="' + it.key + '" type="button" aria-pressed="' + have + '">' + (have ? '다시 사야 해요' : '집에 있어요') + '</button></div>';
+    });
+    h += '</div>';
+  });
+  $('#tab-shop').innerHTML = h;
+}
+
+function renderRecipes() {
+  var s = st.s, p = st.plan, seen = {}, h = '';
+  var order = [];
+  for (var i = 0; i < 5; i++) {
+    ['dinner', 'lunch', 'breakfast'].forEach(function (k) {
+      var id = k === 'dinner' ? p.dinner[i] : p[k][i];
+      if (id && !seen[id]) { seen[id] = 1; order.push({ id: id, day: DAYS[i], kind: k }); }
+    });
+  }
+  var kindName = { dinner: '저녁', lunch: '도시락', breakfast: '아침' };
+  if (!order.length) { $('#tab-recipes').innerHTML = '<div class="empty">표시할 레시피가 없어요.</div>'; return; }
+  order.sort(function (a, b) { var ko = { dinner: 0, lunch: 1, breakfast: 2 }; return ko[a.kind] - ko[b.kind]; });
+  h += '<h2>레시피 (' + order.length + '개)</h2>';
+  order.forEach(function (o) {
+    var r = RMAP[o.id], m = mult(r, s), al = recipeAllergens(r);
+    var people = r.kind === 'dinner' ? s.people : r.kind === 'breakfast' ? s.bpeople : s.lpeople;
+    h += '<article class="recipe" id="r-' + r.id + '"><header><h3>' + esc(r.name) + '</h3>' +
+      '<div class="meta">' + kindName[r.kind] + ' · ' + o.day + '요일부터 · ' + people + '인분 · ' + r.time + '분 · 재료비 약 ' + won(recipeCost(r, s)) + '</div></header>' +
+      '<div class="body"><div><h4>재료</h4><ul>' +
+      r.ing.map(function (x) { return '<li class="ing"><span>' + esc(ING[x[0]].n) + '</span><span>' + fmtQty(x[1] * m, ING[x[0]].u) + '</span></li>'; }).join('') +
+      '</ul></div><div><h4>만드는 법</h4><ol>' + r.steps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol></div>' +
+      '<div class="allergy">알레르기 표시 성분: ' + (al.length ? esc(al.join(' · ')) : '해당 없음') + ' (사용하는 제품의 원재료 표시를 꼭 확인하세요)</div></div></article>';
+  });
+  $('#tab-recipes').innerHTML = h;
+}
+
+function updatePreview() { $('#instr').value = buildInstructions(st.s); }
+function renderAll() { updateHeader(); renderPlan(); renderShop(); renderRecipes(); updatePreview(); }
+
+function fillForm() {
+  var s = st.s;
+  $('#f-people').value = s.people; $('#f-bpeople').value = s.bpeople; $('#f-lpeople').value = s.lpeople;
+  $('#f-monthly').value = s.monthly; $('#f-dbudget').value = s.dbudget;
+  $('#f-maxtime').value = String(s.maxtime); $('#f-lunchdays').value = String(s.lunchdays);
+  $('#f-spicy').checked = s.spicy; $('#f-dislikes').value = s.dislikes;
+  $('#allergy-checks').innerHTML = ALLERGENS.map(function (a) {
+    return '<label><input type="checkbox" name="al" value="' + a + '"' + (s.allergies.indexOf(a) >= 0 ? ' checked' : '') + '>' + a + '</label>';
+  }).join('');
+}
+function readForm() {
+  var al = [].slice.call(document.querySelectorAll('input[name=al]:checked')).map(function (e) { return e.value; });
+  return normalize({
+    people: $('#f-people').value, bpeople: $('#f-bpeople').value, lpeople: $('#f-lpeople').value,
+    monthly: $('#f-monthly').value, dbudget: $('#f-dbudget').value, maxtime: $('#f-maxtime').value,
+    lunchdays: $('#f-lunchdays').value, spicy: $('#f-spicy').checked, allergies: al, dislikes: $('#f-dislikes').value
+  });
+}
+
+var TABS = ['plan', 'shop', 'recipes', 'setup'];
+function showTab(name) {
+  if (TABS.indexOf(name) < 0) name = 'plan';
+  TABS.forEach(function (t) {
+    $('#tab-' + t).hidden = t !== name;
+    document.querySelector('[data-tab=' + t + ']').setAttribute('aria-selected', t === name ? 'true' : 'false');
+  });
+  try { if (location.hash.replace('#', '') !== name) history.replaceState(null, '', '#' + name); } catch (e) {}
+}
+
+function swapDinner(i) {
+  var s = st.s, used = st.plan.dinner;
+  var cand = RECIPES.filter(function (r) {
+    return r.kind === 'dinner' && recipeOk(r, s) && recipeCost(r, s) <= s.dbudget && used.indexOf(r.id) < 0;
+  });
+  if (!cand.length) cand = RECIPES.filter(function (r) { return r.kind === 'dinner' && recipeOk(r, s) && used.indexOf(r.id) < 0; });
+  if (!cand.length) return;
+  var prev = i > 0 ? RMAP[used[i - 1]].main : null, next = i < 4 ? RMAP[used[i + 1]].main : null;
+  var good = cand.filter(function (r) { return r.main !== prev && r.main !== next; });
+  var list = good.length ? good : cand;
+  st.plan.dinner[i] = list[Math.floor(Math.random() * list.length)].id;
+  save(); renderAll();
+}
+
+document.addEventListener('click', function (e) {
+  var t = e.target.closest('[data-tab],[data-act]');
+  if (!t) return;
+  if (t.dataset.tab) { showTab(t.dataset.tab); return; }
+  var a = t.dataset.act;
+  if (a === 'reroll') { st.seed = Math.floor(Math.random() * 1e9); regen(); renderAll(); }
+  else if (a === 'swap') swapDinner(Number(t.dataset.i));
+  else if (a === 'goto') {
+    showTab('recipes');
+    var el = document.getElementById('r-' + t.dataset.r);
+    if (el) el.scrollIntoView({ block: 'start' });
+  }
+  else if (a === 'group') { st.group = t.dataset.v; save(); renderShop(); }
+  else if (a === 'have') {
+    var k = t.dataset.k;
+    if (st.have[k]) delete st.have[k]; else st.have[k] = 1;
+    save(); renderPlan(); renderShop();
+  }
+});
+document.addEventListener('change', function (e) {
+  var k = e.target.dataset && e.target.dataset.k;
+  if (k && e.target.type === 'checkbox') {
+    if (e.target.checked) st.got[k] = 1; else delete st.got[k];
+    save(); renderShop();
+  }
+});
+var formTimer = null;
+function onForm() {
+  st.s = readForm();
+  clearTimeout(formTimer);
+  formTimer = setTimeout(function () { regen(); renderAll(); }, 250);
+}
+['f-people', 'f-bpeople', 'f-lpeople', 'f-monthly', 'f-dbudget', 'f-maxtime', 'f-lunchdays', 'f-spicy', 'f-dislikes'].forEach(function (id) {
+  $('#' + id).addEventListener('input', onForm);
+  $('#' + id).addEventListener('change', onForm);
+});
+$('#allergy-checks').addEventListener('change', onForm);
+
+$('#copy-btn').addEventListener('click', function () {
+  var ta = $('#instr'), msg = $('#copy-msg');
+  function manual() { ta.focus(); ta.select(); msg.textContent = '글이 선택됐어요. Ctrl+C(맥은 ⌘C)로 복사하세요.'; }
+  function done() { msg.textContent = '복사했어요. 프로젝트 지침 칸에 붙여 넣으세요.'; }
+  try { navigator.clipboard.writeText(ta.value).then(done, manual); } catch (err) { manual(); }
+});
+window.addEventListener('hashchange', function () { showTab(location.hash.replace('#', '')); });
+
+load();
+fillForm();
+if (!st.plan) regen();
+renderAll();
+showTab(location.hash.replace('#', '') || 'plan');
+</script>
+
+</body></html>
